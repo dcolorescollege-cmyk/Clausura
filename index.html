@@ -367,13 +367,29 @@
                     <span class="text-xs uppercase tracking-wider font-bold text-amber-200">Panel de Control en Vivo</span>
                     <h2 class="font-fredoka font-bold text-2xl sm:text-3xl">Confirmados Clausura 2026 🎄</h2>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <button onclick="exportCSV()" class="bg-white text-emerald-800 hover:bg-emerald-50 font-bold text-xs px-4 py-2.5 rounded-xl shadow cursor-pointer flex items-center gap-1.5">
                         <span>📥 Descargar Excel (CSV)</span>
+                    </button>
+                    <button onclick="openClearModal()" class="bg-red-800/80 hover:bg-red-900 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow cursor-pointer flex items-center gap-1">
+                        <span>🗑️ Borrar Pruebas</span>
                     </button>
                     <a href="?" class="bg-white/20 hover:bg-white/30 text-white font-bold text-xs px-3 py-2.5 rounded-xl flex items-center">
                         Ver Invitación
                     </a>
+                </div>
+            </div>
+
+            <!-- Modal de confirmación para borrar pruebas (sin alert/confirm del navegador) -->
+            <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-2 border-red-200">
+                    <div class="text-4xl mb-2">⚠️</div>
+                    <h3 class="font-fredoka font-bold text-xl text-slate-800">¿Borrar registros de prueba?</h3>
+                    <p class="text-xs text-slate-600 mt-1 mb-5">Esta acción eliminará todas las confirmaciones de la lista para dejarla limpia.</p>
+                    <div class="flex gap-2">
+                        <button onclick="closeClearModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl cursor-pointer">Cancelar</button>
+                        <button onclick="confirmClearAll()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-sm rounded-xl cursor-pointer">Sí, borrar todo</button>
+                    </div>
                 </div>
             </div>
 
@@ -417,11 +433,12 @@
                                 <th class="py-3 px-4">Aulita</th>
                                 <th class="py-3 px-4">Asistentes</th>
                                 <th class="py-3 px-4">Fecha Registro</th>
+                                <th class="py-3 px-4 text-center">Acción</th>
                             </tr>
                         </thead>
                         <tbody id="admin-table-body" class="divide-y divide-slate-100">
                             <tr>
-                                <td colspan="5" class="py-8 text-center text-slate-400">Cargando confirmaciones...</td>
+                                <td colspan="6" class="py-8 text-center text-slate-400">Cargando confirmaciones...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -434,9 +451,21 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Configuración segura del entorno
+        // =========================================================================
+        // PASO 3 DE LA GUÍA: PEGA AQUÍ TUS CLAVES DE FIREBASE PARA GITHUB PAGES
+        // Reemplaza los textos de abajo con los datos de tu proyecto Firebase:
+        const myGitHubFirebaseConfig = {
+            apiKey: "PEGA_AQUI_TU_API_KEY",
+            authDomain: "PEGA_AQUI_TU_AUTH_DOMAIN",
+            projectId: "PEGA_AQUI_TU_PROJECT_ID",
+            storageBucket: "PEGA_AQUI_TU_STORAGE_BUCKET",
+            messagingSenderId: "PEGA_AQUI_TU_SENDER_ID",
+            appId: "PEGA_AQUI_TU_APP_ID"
+        };
+        // =========================================================================
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'dcolores-clausura-2026';
         let db = null;
         let auth = null;
@@ -445,8 +474,15 @@
 
         async function initCloudStorage() {
             try {
-                if (typeof __firebase_config === 'undefined') return;
-                const firebaseConfig = JSON.parse(__firebase_config);
+                let firebaseConfig = null;
+                if (typeof __firebase_config !== 'undefined') {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                } else if (myGitHubFirebaseConfig.apiKey !== "PEGA_AQUI_TU_API_KEY") {
+                    firebaseConfig = myGitHubFirebaseConfig;
+                }
+
+                if (!firebaseConfig) return;
+
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
@@ -459,7 +495,6 @@
                     currentUser = cred.user;
                 }
 
-                // Escuchar confirmaciones en tiempo real si estamos en modo admin
                 if (new URLSearchParams(window.location.search).get('admin') === 'true') {
                     listenConfirmations();
                 }
@@ -482,16 +517,35 @@
             }
         };
 
+        // Borrar un registro individual de prueba
+        window.deleteSingleConfirmation = async function(docId) {
+            if (!db || !currentUser || !docId) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', docId);
+                await deleteDoc(docRef);
+            } catch (err) {
+                console.error("Error eliminando registro:", err);
+            }
+        };
+
+        // Borrar todos los registros de prueba
+        window.deleteAllConfirmations = async function() {
+            if (!db || !currentUser) return;
+            const list = window.allConfirmations || [];
+            for (const item of list) {
+                await window.deleteSingleConfirmation(item.id);
+            }
+        };
+
         // Escuchar lista en tiempo real para la directora
         function listenConfirmations() {
             if (!db || !currentUser) return;
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
             onSnapshot(colRef, (snapshot) => {
                 const list = [];
-                snapshot.forEach((doc) => {
-                    list.push({ id: doc.id, ...doc.data() });
+                snapshot.forEach((docSnap) => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
                 });
-                // Ordenar en memoria del más reciente al más antiguo
                 list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                 window.allConfirmations = list;
                 if (typeof window.renderAdminTable === 'function') {
@@ -547,7 +601,7 @@
             document.getElementById('stat-total').textContent = data.length + totalAdults;
 
             if (data.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Aún no hay confirmaciones registradas en esta categoría.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Aún no hay confirmaciones registradas en esta categoría.</td></tr>`;
                 return;
             }
 
@@ -562,9 +616,27 @@
                         <td class="py-3 px-4"><span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">${item.classroom}</span></td>
                         <td class="py-3 px-4 font-semibold text-emerald-700">${item.guests}</td>
                         <td class="py-3 px-4 text-xs text-slate-500">${dateStr}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="deleteSingleConfirmation('${item.id}')" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition cursor-pointer" title="Borrar prueba">
+                                🗑️
+                            </button>
+                        </td>
                     </tr>
                 `;
             }).join('');
+        }
+
+        function openClearModal() {
+            document.getElementById('clear-modal').classList.remove('hidden');
+        }
+        function closeClearModal() {
+            document.getElementById('clear-modal').classList.add('hidden');
+        }
+        async function confirmClearAll() {
+            closeClearModal();
+            if (typeof window.deleteAllConfirmations === 'function') {
+                await window.deleteAllConfirmations();
+            }
         }
 
         function exportCSV() {
