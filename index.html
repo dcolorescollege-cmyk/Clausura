@@ -8,8 +8,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Fredoka (infantil/amigable) y Nunito (legible) -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <!-- Tone.js para melodía infantil sin archivos externos -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <!-- Canvas Confetti para celebración -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
@@ -142,6 +140,11 @@
     <button id="music-toggle" onclick="toggleMusic()" class="fixed bottom-5 right-5 z-40 bg-white/90 backdrop-blur border-2 border-red-300 text-red-600 p-3.5 rounded-full shadow-lg hover:scale-110 transition-transform hidden items-center justify-center" title="Activar/Pausar Música">
         <span id="music-icon" class="text-xl">🎵</span>
     </button>
+
+    <!-- AUDIO DE FONDO NAVIDEÑO (Dropbox con raw=1 para streaming directo) -->
+    <audio id="bg-music" loop preload="auto">
+        <source src="https://www.dropbox.com/scl/fi/ko1mr6kp7y20r2v9ayshk/EL-REGALO-DE-PAPA-YA-SE-ACERCA-NAVIDAD-TRINCHERA-NORTE-UNIVERSITARIO-DE-DEPORTES-CANCION-LETRA-MNM420-128k.wav?rlkey=zqshpp9izw4737lzh8k2sm98z&st=gjthoux0&raw=1" type="audio/wav">
+    </audio>
 
     <!-- CONTENIDO PRINCIPAL DE LA INVITACIÓN -->
     <main id="main-content" class="w-full max-w-xl mx-auto px-4 py-8 sm:py-12 hidden opacity-0 transition-opacity duration-1000">
@@ -687,8 +690,6 @@
 
         // --- 1. LÓGICA DE APERTURA Y CONFETI ---
         let isMusicPlaying = false;
-        let melodyLoop = null;
-        let synth = null;
 
         function openInvitation() {
             const envelope = document.getElementById('envelope-screen');
@@ -705,7 +706,7 @@
                 envelope.style.display = 'none';
             }, 100);
 
-            // Mostrar botón de música e iniciar melodía suave
+            // Mostrar botón de música e iniciar canción de fondo
             musicBtn.classList.remove('hidden');
             musicBtn.classList.add('flex');
             startMusic();
@@ -725,53 +726,28 @@
             }
         }
 
-        // --- 2. MÚSICA FESTIVA GENERADA CON TONE.JS (Sin URLs externas) ---
-        async function startMusic() {
-            try {
-                await Tone.start();
-                if (!synth) {
-                    synth = new Tone.PolySynth(Tone.Synth, {
-                        oscillator: { type: "triangle" },
-                        envelope: { attack: 0.05, decay: 0.2, sustain: 0.2, release: 0.8 }
-                    }).toDestination();
-                    synth.volume.value = -14; // Volumen suave y agradable
-                }
-
-                // Melodía alegre estilo cajita musical infantil
-                const notes = [
-                    { note: "C5", time: "0:0" }, { note: "E5", time: "0:1" },
-                    { note: "G5", time: "0:2" }, { note: "E5", time: "0:3" },
-                    { note: "A5", time: "1:0" }, { note: "G5", time: "1:1" },
-                    { note: "E5", time: "1:2" }, { note: "C5", time: "1:3" },
-                    { note: "D5", time: "2:0" }, { note: "F5", time: "2:1" },
-                    { note: "A5", time: "2:2" }, { note: "G5", time: "2:3" },
-                    { note: "E5", time: "3:0" }, { note: "D5", time: "3:1" },
-                    { note: "C5", time: "3:2" }
-                ];
-
-                if (!melodyLoop) {
-                    melodyLoop = new Tone.Part((time, value) => {
-                        synth.triggerAttackRelease(value.note, "8n", time);
-                    }, notes);
-                    melodyLoop.loop = true;
-                    melodyLoop.loopEnd = "4m";
-                }
-
-                Tone.Transport.bpm.value = 110;
-                melodyLoop.start(0);
-                Tone.Transport.start();
+        // --- 2. MÚSICA DE FONDO DESDE DROPBOX ---
+        function startMusic() {
+            const audio = document.getElementById('bg-music');
+            if (!audio) return;
+            audio.volume = 0.65;
+            audio.play().then(() => {
                 isMusicPlaying = true;
                 document.getElementById('music-icon').textContent = "🎵";
-            } catch (e) {
-                console.log("Audio esperando interacción:", e);
-            }
+            }).catch((e) => {
+                console.log("Esperando interacción para reproducir audio:", e);
+                isMusicPlaying = false;
+                document.getElementById('music-icon').textContent = "🔇";
+            });
         }
 
         function toggleMusic() {
+            const audio = document.getElementById('bg-music');
+            if (!audio) return;
             if (!isMusicPlaying) {
                 startMusic();
             } else {
-                Tone.Transport.pause();
+                audio.pause();
                 isMusicPlaying = false;
                 document.getElementById('music-icon').textContent = "🔇";
             }
