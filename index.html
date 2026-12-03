@@ -511,7 +511,7 @@
                 setCloudStatus("🟢 Conectado en vivo", true);
 
                 if (new URLSearchParams(window.location.search).get('admin') === 'true') {
-                    listenConfirmations();
+                    window.startAdminListener();
                 }
             } catch (err) {
                 console.error("Error inicializando almacenamiento:", err);
@@ -532,14 +532,38 @@
                 console.error("Error guardando confirmación:", err);
             }
         };
-// ... existing code ... -->
+
+        // Eliminar una confirmación individual
+        window.deleteSingleConfirmation = async function(id) {
+            if (!db || !currentUser || !id) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', id);
+                await deleteDoc(docRef);
+            } catch (err) {
+                console.error("Error eliminando registro:", err);
+            }
+        };
+
+        // Eliminar todas las confirmaciones de prueba
+        window.deleteAllConfirmations = async function() {
+            if (!db || !currentUser || !window.allConfirmations) return;
+            try {
+                for (const item of window.allConfirmations) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', item.id);
+                    await deleteDoc(docRef);
+                }
+            } catch (err) {
+                console.error("Error limpiando registros:", err);
+            }
+        };
+
         // Escuchar lista en tiempo real para la directora
         window.startAdminListener = function() {
             if (!db || !currentUser || isListening) return;
             isListening = true;
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
             onSnapshot(colRef, (snapshot) => {
-                setDbStatus("🟢 Conectado en vivo", false);
+                setCloudStatus("🟢 Conectado en vivo", true);
                 const list = [];
                 snapshot.forEach((docSnap) => {
                     list.push({ id: docSnap.id, ...docSnap.data() });
@@ -552,7 +576,7 @@
             }, (error) => {
                 console.error("Error leyendo confirmaciones:", error);
                 isListening = false;
-                setDbStatus("🔴 Falta publicar Reglas en Firebase", true);
+                setCloudStatus("🔴 Error de permisos en Firebase", false);
             });
         };
 
@@ -560,7 +584,16 @@
     </script>
 
     <script>
-// ... existing code ... -->
+        // --- DETECCIÓN AUTOMÁTICA DE MODO DIRECCIÓN (?admin=true) ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('admin') === 'true') {
+                document.getElementById('envelope-screen').style.display = 'none';
+                document.getElementById('main-content').style.display = 'none';
+                document.getElementById('admin-panel').classList.remove('hidden');
+            }
+        });
+
         function verifyAdminPass(e) {
             e.preventDefault();
             const pass = document.getElementById('admin-password').value.trim();
