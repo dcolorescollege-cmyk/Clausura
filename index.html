@@ -364,7 +364,10 @@
         <div id="admin-dashboard" class="hidden bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-emerald-200">
             <div class="bg-gradient-to-r from-red-600 to-emerald-600 p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <span class="text-xs uppercase tracking-wider font-bold text-amber-200">Panel de Control en Vivo</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs uppercase tracking-wider font-bold text-amber-200">Panel de Control en Vivo</span>
+                        <span id="cloud-status-badge" class="text-[11px] bg-white/20 px-2.5 py-0.5 rounded-full font-bold">⏳ Conectando...</span>
+                    </div>
                     <h2 class="font-fredoka font-bold text-2xl sm:text-3xl">Confirmados Clausura 2026 🎄</h2>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -469,7 +472,15 @@
         let db = null;
         let auth = null;
         let currentUser = null;
-        window.allConfirmations = [];
+        let isListening = false;
+        function setCloudStatus(text, isOk) {
+            const badge = document.getElementById('cloud-status-badge');
+            if (!badge) return;
+            badge.textContent = text;
+            badge.className = isOk
+                ? "text-[11px] bg-emerald-900/50 text-emerald-200 px-2.5 py-0.5 rounded-full font-bold"
+                : "text-[11px] bg-red-900/70 text-red-100 px-2.5 py-0.5 rounded-full font-bold";
+        }
 
         async function initCloudStorage() {
             try {
@@ -480,7 +491,10 @@
                     firebaseConfig = myGitHubFirebaseConfig;
                 }
 
-                if (!firebaseConfig) return;
+                if (!firebaseConfig) {
+                    setCloudStatus("⚠️ Sin configurar", false);
+                    return;
+                }
 
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
@@ -494,11 +508,14 @@
                     currentUser = cred.user;
                 }
 
+                setCloudStatus("🟢 Conectado en vivo", true);
+
                 if (new URLSearchParams(window.location.search).get('admin') === 'true') {
                     listenConfirmations();
                 }
             } catch (err) {
                 console.error("Error inicializando almacenamiento:", err);
+                setCloudStatus("⚠️ Error: " + (err.code || "Conexión"), false);
             }
         }
 
@@ -515,32 +532,14 @@
                 console.error("Error guardando confirmación:", err);
             }
         };
-
-        // Borrar un registro individual de prueba
-        window.deleteSingleConfirmation = async function(docId) {
-            if (!db || !currentUser || !docId) return;
-            try {
-                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', docId);
-                await deleteDoc(docRef);
-            } catch (err) {
-                console.error("Error eliminando registro:", err);
-            }
-        };
-
-        // Borrar todos los registros de prueba
-        window.deleteAllConfirmations = async function() {
-            if (!db || !currentUser) return;
-            const list = window.allConfirmations || [];
-            for (const item of list) {
-                await window.deleteSingleConfirmation(item.id);
-            }
-        };
-
+// ... existing code ... -->
         // Escuchar lista en tiempo real para la directora
-        function listenConfirmations() {
-            if (!db || !currentUser) return;
+        window.startAdminListener = function() {
+            if (!db || !currentUser || isListening) return;
+            isListening = true;
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
             onSnapshot(colRef, (snapshot) => {
+                setDbStatus("🟢 Conectado en vivo", false);
                 const list = [];
                 snapshot.forEach((docSnap) => {
                     list.push({ id: docSnap.id, ...docSnap.data() });
@@ -552,29 +551,25 @@
                 }
             }, (error) => {
                 console.error("Error leyendo confirmaciones:", error);
+                isListening = false;
+                setDbStatus("🔴 Falta publicar Reglas en Firebase", true);
             });
-        }
+        };
 
         initCloudStorage();
     </script>
 
     <script>
-        // --- DETECCIÓN DE MODO DIRECCIÓN (?admin=true) ---
-        window.addEventListener('DOMContentLoaded', () => {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('admin') === 'true') {
-                document.getElementById('envelope-screen').style.display = 'none';
-                document.getElementById('main-content').style.display = 'none';
-                document.getElementById('admin-panel').classList.remove('hidden');
-            }
-        });
-
+// ... existing code ... -->
         function verifyAdminPass(e) {
             e.preventDefault();
             const pass = document.getElementById('admin-password').value.trim();
             if (pass === 'dcolores2026') {
                 document.getElementById('admin-login-box').classList.add('hidden');
                 document.getElementById('admin-dashboard').classList.remove('hidden');
+                if (typeof window.startAdminListener === 'function') {
+                    window.startAdminListener();
+                }
                 renderAdminTable();
             } else {
                 document.getElementById('admin-error').classList.remove('hidden');
