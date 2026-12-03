@@ -453,13 +453,12 @@
     <!-- MÓDULO DE BASE DE DATOS EN TIEMPO REAL -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // =========================================================================
-        // PASO 3 DE LA GUÍA: CLAVES DE FIREBASE CONECTADAS PARA GITHUB PAGES
+        // CLAVES DE FIREBASE CONECTADAS PARA GITHUB PAGES (clausura-e9aa8)
         const myGitHubFirebaseConfig = {
-            apiKey: "AIzaSyBUYA2WlNeD64FWDhrz48TFp0BtcMQnLN4",
+            apiKey: "AIzaSyBUYA2WINeD64FWDhrz48TFp0BtcMQnLN4",
             authDomain: "clausura-e9aa8.firebaseapp.com",
             projectId: "clausura-e9aa8",
             storageBucket: "clausura-e9aa8.firebasestorage.app",
@@ -470,9 +469,8 @@
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'dcolores-clausura-2026';
         let db = null;
-        let auth = null;
-        let currentUser = null;
         let isListening = false;
+
         function setCloudStatus(text, isOk) {
             const badge = document.getElementById('cloud-status-badge');
             if (!badge) return;
@@ -487,26 +485,12 @@
                 let firebaseConfig = null;
                 if (typeof __firebase_config !== 'undefined') {
                     firebaseConfig = JSON.parse(__firebase_config);
-                } else if (myGitHubFirebaseConfig.apiKey !== "PEGA_AQUI_TU_API_KEY") {
+                } else {
                     firebaseConfig = myGitHubFirebaseConfig;
                 }
 
-                if (!firebaseConfig) {
-                    setCloudStatus("⚠️ Sin configurar", false);
-                    return;
-                }
-
                 const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
                 db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
-                }
 
                 setCloudStatus("🟢 Conectado en vivo", true);
 
@@ -521,7 +505,7 @@
 
         // Guardar confirmación en la nube
         window.saveConfirmationToCloud = async function(data) {
-            if (!db || !currentUser) return;
+            if (!db) return;
             try {
                 const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
                 await addDoc(colRef, {
@@ -535,7 +519,7 @@
 
         // Eliminar una confirmación individual
         window.deleteSingleConfirmation = async function(id) {
-            if (!db || !currentUser || !id) return;
+            if (!db || !id) return;
             try {
                 const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', id);
                 await deleteDoc(docRef);
@@ -546,7 +530,7 @@
 
         // Eliminar todas las confirmaciones de prueba
         window.deleteAllConfirmations = async function() {
-            if (!db || !currentUser || !window.allConfirmations) return;
+            if (!db || !window.allConfirmations) return;
             try {
                 for (const item of window.allConfirmations) {
                     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026', item.id);
@@ -559,7 +543,7 @@
 
         // Escuchar lista en tiempo real para la directora
         window.startAdminListener = function() {
-            if (!db || !currentUser || isListening) return;
+            if (!db || isListening) return;
             isListening = true;
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
             onSnapshot(colRef, (snapshot) => {
@@ -576,7 +560,7 @@
             }, (error) => {
                 console.error("Error leyendo confirmaciones:", error);
                 isListening = false;
-                setCloudStatus("🔴 Error de permisos en Firebase", false);
+                setCloudStatus("🔴 Error de permisos: " + error.code, false);
             });
         };
 
