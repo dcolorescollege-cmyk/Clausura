@@ -299,7 +299,7 @@
                             </div>
                         </div>
                         <button type="submit" class="w-full mt-2 py-3.5 px-6 bg-emerald-500 hover:bg-emerald-600 text-white font-fredoka font-bold text-base rounded-2xl shadow-md shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2">
-                            <span>🎉 Confirmar y Celebrar</span>
+                            <span>📲 Confirmar por WhatsApp</span>
                         </button>
                     </form>
 
@@ -308,9 +308,14 @@
                         <div class="text-4xl">🥳</div>
                         <h4 class="font-fredoka font-bold text-lg text-emerald-800">¡Asistencia Registrada!</h4>
                         <p id="rsvp-summary" class="text-sm text-emerald-700"></p>
-                        <button onclick="resetRSVP()" class="text-xs font-bold text-emerald-600 underline mt-2 cursor-pointer">
-                            Editar respuesta
-                        </button>
+                        <a id="whatsapp-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 mt-2 py-2.5 px-5 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm rounded-xl shadow transition">
+                            <span>💬 Abrir WhatsApp (914 972 428)</span>
+                        </a>
+                        <div>
+                            <button onclick="resetRSVP()" class="text-xs font-bold text-emerald-600 underline mt-2 cursor-pointer">
+                                Editar respuesta
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -338,17 +343,258 @@
         </div>
     </main>
 
+    <!-- PANEL PRIVADO DE DIRECCIÓN (?admin=true) -->
+    <section id="admin-panel" class="hidden w-full max-w-3xl mx-auto px-4 py-8 z-50 relative">
+        <!-- Pantalla de acceso con clave -->
+        <div id="admin-login-box" class="bg-white rounded-3xl shadow-2xl p-8 max-w-md mx-auto border-4 border-red-200 text-center">
+            <div class="text-4xl mb-2">🔐</div>
+            <h2 class="font-fredoka font-bold text-2xl text-slate-800">Acceso Dirección</h2>
+            <p class="text-xs text-slate-500 mb-5">Cuna Guardería D'colores College • Clausura 2026</p>
+            <form onsubmit="verifyAdminPass(event)" class="space-y-4">
+                <input type="password" id="admin-password" required placeholder="Ingresa la clave de dirección" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-red-400 focus:outline-none text-center font-bold">
+                <p id="admin-error" class="text-xs font-bold text-red-500 hidden">Clave incorrecta. Inténtalo nuevamente.</p>
+                <button type="submit" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-fredoka font-bold rounded-xl shadow cursor-pointer">
+                    Ingresar al Resumen
+                </button>
+            </form>
+            <a href="?" class="inline-block mt-4 text-xs text-slate-400 hover:text-slate-600 underline">← Volver a la invitación</a>
+        </div>
+
+        <!-- Dashboard en vivo de confirmados -->
+        <div id="admin-dashboard" class="hidden bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-emerald-200">
+            <div class="bg-gradient-to-r from-red-600 to-emerald-600 p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs uppercase tracking-wider font-bold text-amber-200">Panel de Control en Vivo</span>
+                    <h2 class="font-fredoka font-bold text-2xl sm:text-3xl">Confirmados Clausura 2026 🎄</h2>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="exportCSV()" class="bg-white text-emerald-800 hover:bg-emerald-50 font-bold text-xs px-4 py-2.5 rounded-xl shadow cursor-pointer flex items-center gap-1.5">
+                        <span>📥 Descargar Excel (CSV)</span>
+                    </button>
+                    <a href="?" class="bg-white/20 hover:bg-white/30 text-white font-bold text-xs px-3 py-2.5 rounded-xl flex items-center">
+                        Ver Invitación
+                    </a>
+                </div>
+            </div>
+
+            <!-- Tarjetas de resumen numérico -->
+            <div class="grid grid-cols-3 gap-3 p-6 bg-slate-50 border-b border-slate-200 text-center">
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200">
+                    <span id="stat-families" class="block font-fredoka font-bold text-2xl sm:text-3xl text-emerald-600">0</span>
+                    <span class="text-xs font-bold text-slate-500">Alumnos</span>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200">
+                    <span id="stat-adults" class="block font-fredoka font-bold text-2xl sm:text-3xl text-sky-600">0</span>
+                    <span class="text-xs font-bold text-slate-500">Adultos</span>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200">
+                    <span id="stat-total" class="block font-fredoka font-bold text-2xl sm:text-3xl text-red-600">0</span>
+                    <span class="text-xs font-bold text-slate-500">Total Personas</span>
+                </div>
+            </div>
+
+            <!-- Filtro por aulita -->
+            <div class="p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label class="text-sm font-bold text-slate-700">Filtrar por Aulita:</label>
+                    <select id="filter-classroom" onchange="renderAdminTable()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                        <option value="TODAS">Todas las aulitas</option>
+                        <option value="Cuna (1 añito)">Cuna (1 añito)</option>
+                        <option value="2 añitos">2 añitos</option>
+                        <option value="3 añitos">3 añitos</option>
+                        <option value="4 añitos">4 añitos</option>
+                        <option value="5 añitos">5 añitos</option>
+                    </select>
+                </div>
+
+                <!-- Lista de confirmaciones -->
+                <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+                                <th class="py-3 px-4">#</th>
+                                <th class="py-3 px-4">Alumno(a)</th>
+                                <th class="py-3 px-4">Aulita</th>
+                                <th class="py-3 px-4">Asistentes</th>
+                                <th class="py-3 px-4">Fecha Registro</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-table-body" class="divide-y divide-slate-100">
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-slate-400">Cargando confirmaciones...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- MÓDULO DE BASE DE DATOS EN TIEMPO REAL -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuración segura del entorno
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'dcolores-clausura-2026';
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        window.allConfirmations = [];
+
+        async function initCloudStorage() {
+            try {
+                if (typeof __firebase_config === 'undefined') return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                // Escuchar confirmaciones en tiempo real si estamos en modo admin
+                if (new URLSearchParams(window.location.search).get('admin') === 'true') {
+                    listenConfirmations();
+                }
+            } catch (err) {
+                console.error("Error inicializando almacenamiento:", err);
+            }
+        }
+
+        // Guardar confirmación en la nube
+        window.saveConfirmationToCloud = async function(data) {
+            if (!db || !currentUser) return;
+            try {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
+                await addDoc(colRef, {
+                    ...data,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error("Error guardando confirmación:", err);
+            }
+        };
+
+        // Escuchar lista en tiempo real para la directora
+        function listenConfirmations() {
+            if (!db || !currentUser) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'confirmaciones_clausura_2026');
+            onSnapshot(colRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach((doc) => {
+                    list.push({ id: doc.id, ...doc.data() });
+                });
+                // Ordenar en memoria del más reciente al más antiguo
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                window.allConfirmations = list;
+                if (typeof window.renderAdminTable === 'function') {
+                    window.renderAdminTable();
+                }
+            }, (error) => {
+                console.error("Error leyendo confirmaciones:", error);
+            });
+        }
+
+        initCloudStorage();
+    </script>
+
     <script>
+        // --- DETECCIÓN DE MODO DIRECCIÓN (?admin=true) ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('admin') === 'true') {
+                document.getElementById('envelope-screen').style.display = 'none';
+                document.getElementById('main-content').style.display = 'none';
+                document.getElementById('admin-panel').classList.remove('hidden');
+            }
+        });
+
+        function verifyAdminPass(e) {
+            e.preventDefault();
+            const pass = document.getElementById('admin-password').value.trim();
+            if (pass === 'dcolores2026') {
+                document.getElementById('admin-login-box').classList.add('hidden');
+                document.getElementById('admin-dashboard').classList.remove('hidden');
+                renderAdminTable();
+            } else {
+                document.getElementById('admin-error').classList.remove('hidden');
+            }
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('admin-table-body');
+            if (!tbody) return;
+
+            const filter = document.getElementById('filter-classroom').value;
+            const data = (window.allConfirmations || []).filter(item =>
+                filter === 'TODAS' || item.classroom === filter
+            );
+
+            // Calcular estadísticas
+            let totalAdults = 0;
+            data.forEach(item => {
+                totalAdults += (item.guests && item.guests.startsWith('2')) ? 2 : 1;
+            });
+            document.getElementById('stat-families').textContent = data.length;
+            document.getElementById('stat-adults').textContent = totalAdults;
+            document.getElementById('stat-total').textContent = data.length + totalAdults;
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Aún no hay confirmaciones registradas en esta categoría.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map((item, idx) => {
+                const dateStr = item.createdAt
+                    ? new Date(item.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                    : 'Reciente';
+                return `
+                    <tr class="hover:bg-emerald-50/50 transition">
+                        <td class="py-3 px-4 font-bold text-slate-400">${idx + 1}</td>
+                        <td class="py-3 px-4 font-bold text-slate-800">${item.student}</td>
+                        <td class="py-3 px-4"><span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">${item.classroom}</span></td>
+                        <td class="py-3 px-4 font-semibold text-emerald-700">${item.guests}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500">${dateStr}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function exportCSV() {
+            const data = window.allConfirmations || [];
+            if (data.length === 0) return;
+            let csv = "N°,Alumno,Aulita,Asistentes,Fecha\n";
+            data.forEach((item, i) => {
+                const fecha = item.createdAt ? new Date(item.createdAt).toLocaleString('es-PE') : '';
+                csv += `${i + 1},"${item.student}","${item.classroom}","${item.guests}","${fecha}"\n`;
+            });
+            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Confirmados_Clausura_Dcolores_2026.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
         // --- 0. GENERADOR DE COPOS DE NIEVE NAVIDEÑOS ---
         function createSnowflakes() {
             const container = document.getElementById('snow-container');
-            const flakes = ['❄️', '❅', '✨'];
+            if (!container) return;
+            const flakes = ['❄️', '❅', '❆', '✨'];
             for (let i = 0; i < 22; i++) {
                 const flake = document.createElement('div');
                 flake.className = 'snowflake';
-                flake.textContent = flakes[i % flakes.length];
+                flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
                 flake.style.left = Math.random() * 100 + 'vw';
-                flake.style.fontSize = (Math.random() * 12 + 12) + 'px';
+                flake.style.fontSize = (Math.random() * 12 + 10) + 'px';
                 flake.style.animationDuration = (Math.random() * 6 + 6) + 's';
                 flake.style.animationDelay = (Math.random() * 5) + 's';
                 container.appendChild(flake);
@@ -485,24 +731,36 @@
             arrow.style.transform = list.classList.contains('hidden') ? 'rotate(-90deg)' : 'rotate(0deg)';
         }
 
-        // --- 5. FORMULARIO RSVP ---
-        function handleRSVP(e) {
+        // --- 5. FORMULARIO RSVP CON GUARDADO Y WHATSAPP (914972428) ---
+        async function handleRSVP(e) {
             e.preventDefault();
             const student = document.getElementById('student-name').value.trim();
             const classroom = document.getElementById('classroom').value;
             const guests = document.getElementById('guests').value;
 
+            // Guardar en base de datos para el resumen de la directora
+            if (typeof window.saveConfirmationToCloud === 'function') {
+                await window.saveConfirmationToCloud({ student, classroom, guests });
+            }
+
+            // Construir mensaje y enlace de WhatsApp al 914972428
+            const phone = "51914972428";
+            const waText = `🎄✨ *CONFIRMACIÓN DE ASISTENCIA - CLAUSURA 2026* ✨🎄\n🏫 *Cuna Guardería D'colores College*\n\n👦👧 *Alumno(a):* ${student}\n🎨 *Aulita:* ${classroom}\n👨‍👩‍👧 *Asistentes:* ${guests}\n\n¡Confirmo nuestra asistencia para el viernes 18 de diciembre a las 10:00 AM en Bing Bong! 🎓🥳`;
+            const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(waText)}`;
+
             document.getElementById('rsvp-form').classList.add('hidden');
             const successBox = document.getElementById('rsvp-success');
             successBox.classList.remove('hidden');
+            document.getElementById('whatsapp-direct-link').href = waUrl;
 
             document.getElementById('rsvp-summary').innerHTML = `
                 ¡Gracias familia de <strong>${student}</strong> (${classroom})!<br>
                 Confirmado para: <strong>${guests}</strong>.<br>
-                ¡Nos vemos el 18 de diciembre a las 10:00 AM en Bing Bong!
+                Envía el mensaje en WhatsApp para finalizar tu registro.
             `;
 
             launchConfetti();
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
         }
 
         function resetRSVP() {
